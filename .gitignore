@@ -1,0 +1,30 @@
+# secrets
+.env
+*.env
+
+# logs / runtime
+logs/
+*.log
+
+# python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# archives / dumps
+*.zip
+*.tar.gz
+*.dump
+*.sql
+
+# docker volumes
+postgres_data/

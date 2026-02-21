@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  db:
+    image: pgvector/pgvector:0.7.4-pg16
+    container_name: bbkinvest_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bbkuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bbkpass}
+      POSTGRES_DB: ${POSTGRES_DB:-bbkinvest}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d  
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bbkuser} -d ${POSTGRES_DB:-bbkinvest}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - bbkinvest_network
+    command: >
+      postgres
+      -c shared_buffers=128MB
+      -c work_mem=4MB
+      -c maintenance_work_mem=64MB
+      -c max_connections=30
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    networks:
+      - bbkinvest_network
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bbkinvest_backend
+    restart: unless-stopped
+    environment:
+      APP_LOG_FILE: /var/log/bbkinvest/app.log
+      LOG_LEVEL: INFO
+      LOG_MASK_KEEP: "6"
+      TZ: Europe/Moscow
+    volumes:
+      - ./logs:/var/log/bbkinvest  
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - bbkinvest_network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  bbkinvest_network:
+    driver: bridge
